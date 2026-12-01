@@ -16,9 +16,11 @@ public class CsvText {
         if (text == null) {
             return "";
         }
+        String result = text.replace(',', ' ');
         result = result.replace(';', ' ');
         result = result.replace('\n', ' ');
         result = result.replace('\r', ' ');
+        return result.trim();
     }
 
     public static String joinNames(Object[] items) {
