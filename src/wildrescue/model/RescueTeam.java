@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import wildrescue.exception.InvalidTeamException;
+import wildrescue.exception.TeamUnavailableException;
 import wildrescue.util.CsvText;
 
 // Rescue team
@@ -49,6 +50,7 @@ public class RescueTeam implements CsvConvertible {
         this.maxIncidents = maxIncidents;
         this.currentIncidents = 0;
         this.status = status;
+        refreshStatus();
     }
 
     public RescueTeam(String teamId, List<String> members, List<AnimalCategory> categories,
@@ -89,6 +91,21 @@ public class RescueTeam implements CsvConvertible {
         return status;
     }
 
+    public synchronized void setStatus(TeamStatus newStatus) {
+        if (newStatus != null) {
+            this.status = newStatus;
+            refreshStatus();
+        }
+    }
+
+    public synchronized void setCurrentIncidents(int count) throws InvalidTeamException {
+        if (count < 0 || count > maxIncidents) {
+            throw new InvalidTeamException("Team " + teamId + " has an impossible workload: " + count);
+        }
+        this.currentIncidents = count;
+        refreshStatus();
+    }
+
     public boolean canHandle(AnimalCategory category) {
         return categories.contains(category);
     }
@@ -114,6 +131,40 @@ public class RescueTeam implements CsvConvertible {
             }
         }
         return true;
+    }
+
+    public synchronized boolean canTakeMoreWork() {
+        return status != TeamStatus.UNAVAILABLE && currentIncidents < maxIncidents;
+    }
+
+    public synchronized void addIncident() throws TeamUnavailableException {
+        if (status == TeamStatus.UNAVAILABLE) {
+            throw new TeamUnavailableException("Team " + teamId + " is unavailable (off duty).");
+        }
+        if (currentIncidents >= maxIncidents) {
+            throw new TeamUnavailableException("Team " + teamId + " is already at its maximum of "
+                    + maxIncidents + " incidents.");
+        }
+        currentIncidents++;
+        refreshStatus();
+    }
+
+    public synchronized void finishIncident() {
+        if (currentIncidents > 0) {
+            currentIncidents--;
+        }
+        refreshStatus();
+    }
+
+    private void refreshStatus() {
+        if (status == TeamStatus.UNAVAILABLE) {
+            return;
+        }
+        if (currentIncidents >= maxIncidents) {
+            status = TeamStatus.ASSIGNED;
+        } else {
+            status = TeamStatus.AVAILABLE;
+        }
     }
 
     @Override
