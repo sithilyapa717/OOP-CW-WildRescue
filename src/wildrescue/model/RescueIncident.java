@@ -4,9 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import wildrescue.exception.InvalidPriorityException;
+import wildrescue.util.CsvText;
 
 // Rescue incident
-public class RescueIncident {
+public class RescueIncident implements Comparable<RescueIncident>, CsvConvertible {
     private final String incidentId;
     private final Animal animal;
     private int animalCount;
@@ -111,6 +112,17 @@ public class RescueIncident {
         return priorityLevel;
     }
 
+    public synchronized void setPriority(int score, PriorityLevel level) throws InvalidPriorityException {
+        if (score < 0 || score > 100) {
+            throw new InvalidPriorityException("A priority score must be between 0 and 100, not " + score + ".");
+        }
+        if (level == null) {
+            throw new InvalidPriorityException("The priority level is missing.");
+        }
+        this.priorityScore = score;
+        this.priorityLevel = level;
+    }
+
     public IncidentStatus getStatus() {
         return status;
     }
@@ -131,6 +143,41 @@ public class RescueIncident {
         } else {
             this.assignedTeamId = teamId.trim();
         }
+    }
+
+    @Override
+    public int compareTo(RescueIncident other) {
+        int byLevel = this.priorityLevel.ordinal() - other.priorityLevel.ordinal();
+        if (byLevel != 0) {
+            return byLevel;
+        }
+        int byScore = other.priorityScore - this.priorityScore;
+        if (byScore != 0) {
+            return byScore;
+        }
+        return this.incidentId.compareTo(other.incidentId);
+    }
+
+    @Override
+    public String toCsvLine() {
+        StringBuilder line = new StringBuilder();
+        line.append(incidentId).append(",");
+        line.append(animal.getCategory().name()).append(",");
+        line.append(animal.getTraitValue()).append(",");
+        line.append(animalCount).append(",");
+        line.append(condition.name()).append(",");
+        line.append(location.getDescription()).append(",");
+        line.append(location.getType().name()).append(",");
+        line.append(immediateDanger).append(",");
+        line.append(CsvText.joinNames(requiredEquipment.toArray())).append(",");
+        line.append(CsvText.joinNames(requiredSkills.toArray())).append(",");
+        line.append(reporter.getName()).append(",");
+        line.append(reporter.getPhone()).append(",");
+        line.append(priorityScore).append(",");
+        line.append(priorityLevel.name()).append(",");
+        line.append(status.name()).append(",");
+        line.append(assignedTeamId);
+        return line.toString();
     }
 
     public String toSummaryLine() {
