@@ -38,4 +38,15 @@ public abstract class Animal {
         throw new InvalidAnimalTypeException("Invalid animal type: '" + text
                 + "'. Allowed: BIRD, REPTILE, MAMMAL.");
     }
+
+    public static Animal create(AnimalCategory category, boolean trait) {
+        switch (category) {
+            case BIRD:
+                return new Bird(trait);
+            case REPTILE:
+                return new Reptile(trait);
+            default:
+                return new Mammal(trait);
+        }
+    }
 }
