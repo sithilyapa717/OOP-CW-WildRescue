@@ -1,0 +1,168 @@
+package wildrescue.fileio;
+
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+import wildrescue.exception.InvalidCsvDataException;
+import wildrescue.exception.RescueException;
+import wildrescue.exception.RescueFileException;
+import wildrescue.model.AnimalCategory;
+import wildrescue.model.Equipment;
+import wildrescue.model.RescueSkill;
+import wildrescue.model.RescueTeam;
+import wildrescue.model.TeamStatus;
+import wildrescue.service.TeamManager;
+import wildrescue.util.CsvText;
+import wildrescue.util.Logger;
+
+// CSV file handling
+public class FileManager {
+    public static final String TEAMS_HEADER =
+            "teamId,members,categories,skills,equipment,status,maxIncidents,currentIncidents";
+    public static final String INCIDENTS_HEADER =
+            "incidentId,animalCategory,animalTrait,animalCount,condition,locationDescription,"
+            + "locationType,immediateDanger,requiredEquipment,requiredSkills,reporterName,"
+            + "reporterPhone,priorityScore,priorityLevel,status,assignedTeamId";
+
+    private static final int TEAM_FIELDS = 8;
+    private static final int INCIDENT_FIELDS = 16;
+
+    private final List<String> warnings = new ArrayList<String>();
+
+    public List<String> getWarnings() {
+        return new ArrayList<String>(warnings);
+    }
+
+    public int loadTeams(String path, TeamManager manager) throws RescueFileException {
+        warnings.clear();
+        List<String> lines = readAllLines(path);
+        int loaded = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i).trim();
+            if (line.isEmpty() || line.startsWith("teamId")) {
+                continue;
+            }
+            try {
+                RescueTeam team = parseTeam(line);
+                manager.addTeam(team);
+                loaded++;
+            } catch (RescueException e) {
+                addWarning("teams file line " + (i + 1) + " skipped: " + e.getMessage());
+            }
+        }
+        Logger.info("Loaded " + loaded + " teams from " + path);
+        return loaded;
+    }
+
+    private RescueTeam parseTeam(String line) throws RescueException {
+        String[] fields = line.split(",", -1);
+        if (fields.length != TEAM_FIELDS) {
+            throw new InvalidCsvDataException("expected " + TEAM_FIELDS + " columns but found " + fields.length);
+        }
+        List<String> members = CsvText.splitItems(fields[1]);
+        List<AnimalCategory> categories = parseCategoryList(fields[2]);
+        List<RescueSkill> skills = parseSkillList(fields[3]);
+        List<Equipment> equipment = parseEquipmentList(fields[4]);
+        TeamStatus status = (TeamStatus) findByName(TeamStatus.values(), fields[5], "team status");
+        int max = parseInt(fields[6], "max incidents");
+        int current = parseInt(fields[7], "current incidents");
+
+        RescueTeam team = new RescueTeam(fields[0], members, categories, skills, equipment, max, status);
+        team.setCurrentIncidents(current);
+        return team;
+    }
+
+    private List<String> readAllLines(String path) throws RescueFileException {
+        List<String> lines = new ArrayList<String>();
+        BufferedReader reader = null;
+        try {
+            reader = new BufferedReader(new FileReader(path));
+            String line = reader.readLine();
+            while (line != null) {
+                lines.add(line);
+                line = reader.readLine();
+            }
+        } catch (IOException e) {
+            Logger.error("Could not read " + path + ": " + e.getMessage());
+            throw new RescueFileException("Could not read file '" + path + "': " + e.getMessage(), e);
+        } finally {
+            closeQuietly(reader);
+        }
+        return lines;
+    }
+
+    private void closeQuietly(java.io.Closeable item) {
+        if (item != null) {
+            try {
+                item.close();
+            } catch (IOException e) {
+                // Ignore
+            }
+        }
+    }
+
+    private void addWarning(String message) {
+        warnings.add(message);
+        Logger.error(message);
+    }
+
+    private int parseInt(String text, String what) throws InvalidCsvDataException {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (NumberFormatException e) {
+            throw new InvalidCsvDataException("invalid number for " + what + ": '" + text + "'");
+        }
+    }
+
+    private boolean parseBoolean(String text, String what) throws InvalidCsvDataException {
+        String clean = text.trim().toLowerCase();
+        if (clean.equals("true")) {
+            return true;
+        }
+        if (clean.equals("false")) {
+            return false;
+        }
+        throw new InvalidCsvDataException("invalid true/false for " + what + ": '" + text + "'");
+    }
+
+    private Object findByName(Object[] choices, String text, String what)
+            throws InvalidCsvDataException {
+        String wanted = text.trim().toUpperCase();
+        for (int i = 0; i < choices.length; i++) {
+            if (choices[i].toString().equals(wanted)) {
+                return choices[i];
+            }
+        }
+        throw new InvalidCsvDataException("invalid " + what + ": '" + text + "'");
+    }
+
+    private List<AnimalCategory> parseCategoryList(String field) throws InvalidCsvDataException {
+        List<AnimalCategory> result = new ArrayList<AnimalCategory>();
+        List<String> parts = CsvText.splitItems(field);
+        for (int i = 0; i < parts.size(); i++) {
+            result.add((AnimalCategory) findByName(AnimalCategory.values(), parts.get(i), "animal category"));
+        }
+        return result;
+    }
+
+    private List<RescueSkill> parseSkillList(String field) throws InvalidCsvDataException {
+        List<RescueSkill> result = new ArrayList<RescueSkill>();
+        List<String> parts = CsvText.splitItems(field);
+        for (int i = 0; i < parts.size(); i++) {
+            result.add((RescueSkill) findByName(RescueSkill.values(), parts.get(i), "skill"));
+        }
+        return result;
+    }
+
+    private List<Equipment> parseEquipmentList(String field) throws InvalidCsvDataException {
+        List<Equipment> result = new ArrayList<Equipment>();
+        List<String> parts = CsvText.splitItems(field);
+        for (int i = 0; i < parts.size(); i++) {
+            result.add((Equipment) findByName(Equipment.values(), parts.get(i), "equipment"));
+        }
+        return result;
+    }
+}
