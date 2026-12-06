@@ -9,11 +9,20 @@ import java.util.List;
 import wildrescue.exception.InvalidCsvDataException;
 import wildrescue.exception.RescueException;
 import wildrescue.exception.RescueFileException;
+import wildrescue.model.Animal;
 import wildrescue.model.AnimalCategory;
+import wildrescue.model.Condition;
 import wildrescue.model.Equipment;
+import wildrescue.model.IncidentStatus;
+import wildrescue.model.Location;
+import wildrescue.model.LocationType;
+import wildrescue.model.PriorityLevel;
+import wildrescue.model.RescueIncident;
 import wildrescue.model.RescueSkill;
 import wildrescue.model.RescueTeam;
+import wildrescue.model.Reporter;
 import wildrescue.model.TeamStatus;
+import wildrescue.service.IncidentManager;
 import wildrescue.service.TeamManager;
 import wildrescue.util.CsvText;
 import wildrescue.util.Logger;
@@ -73,6 +82,55 @@ public class FileManager {
         RescueTeam team = new RescueTeam(fields[0], members, categories, skills, equipment, max, status);
         team.setCurrentIncidents(current);
         return team;
+    }
+
+    public int loadIncidents(String path, IncidentManager manager) throws RescueFileException {
+        warnings.clear();
+        List<String> lines = readAllLines(path);
+        int loaded = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i).trim();
+            if (line.isEmpty() || line.startsWith("incidentId")) {
+                continue;
+            }
+            try {
+                RescueIncident incident = parseIncident(line);
+                manager.addIncident(incident);
+                loaded++;
+            } catch (RescueException e) {
+                addWarning("incidents file line " + (i + 1) + " skipped: " + e.getMessage());
+            }
+        }
+        Logger.info("Loaded " + loaded + " incidents from " + path);
+        return loaded;
+    }
+
+    private RescueIncident parseIncident(String line) throws RescueException {
+        String[] fields = line.split(",", -1);
+        if (fields.length != INCIDENT_FIELDS) {
+            throw new InvalidCsvDataException("expected " + INCIDENT_FIELDS + " columns but found " + fields.length);
+        }
+        AnimalCategory category = Animal.parseCategory(fields[1]);
+        boolean trait = parseBoolean(fields[2], "animal trait");
+        Animal animal = Animal.create(category, trait);
+        int count = parseInt(fields[3], "animal count");
+        Condition condition = (Condition) findByName(Condition.values(), fields[4], "condition");
+        LocationType locationType = (LocationType) findByName(LocationType.values(), fields[6], "location type");
+        Location location = new Location(fields[5], locationType);
+        boolean danger = parseBoolean(fields[7], "immediate danger");
+        List<Equipment> equipment = parseEquipmentList(fields[8]);
+        List<RescueSkill> skills = parseSkillList(fields[9]);
+        Reporter reporter = new Reporter(fields[10], fields[11]);
+        int score = parseInt(fields[12], "priority score");
+        PriorityLevel level = (PriorityLevel) findByName(PriorityLevel.values(), fields[13], "priority level");
+        IncidentStatus status = (IncidentStatus) findByName(IncidentStatus.values(), fields[14], "incident status");
+
+        RescueIncident incident = new RescueIncident(fields[0], animal, count, condition,
+                location, danger, equipment, skills, reporter);
+        incident.setPriority(score, level);
+        incident.setStatus(status);
+        incident.setAssignedTeamId(fields[15]);
+        return incident;
     }
 
     private List<String> readAllLines(String path) throws RescueFileException {
