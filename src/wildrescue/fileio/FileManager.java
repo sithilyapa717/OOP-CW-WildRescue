@@ -1,7 +1,10 @@
 package wildrescue.fileio;
 
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
 import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -133,6 +136,26 @@ public class FileManager {
         return incident;
     }
 
+    public void saveIncidents(String path, List<RescueIncident> incidents) throws RescueFileException {
+        List<String> lines = new ArrayList<String>();
+        lines.add(INCIDENTS_HEADER);
+        for (int i = 0; i < incidents.size(); i++) {
+            lines.add(incidents.get(i).toCsvLine());
+        }
+        writeAllLines(path, lines);
+        Logger.info("Saved " + incidents.size() + " incidents to " + path);
+    }
+
+    public void saveTeams(String path, List<RescueTeam> teams) throws RescueFileException {
+        List<String> lines = new ArrayList<String>();
+        lines.add(TEAMS_HEADER);
+        for (int i = 0; i < teams.size(); i++) {
+            lines.add(teams.get(i).toCsvLine());
+        }
+        writeAllLines(path, lines);
+        Logger.info("Saved " + teams.size() + " teams to " + path);
+    }
+
     private List<String> readAllLines(String path) throws RescueFileException {
         List<String> lines = new ArrayList<String>();
         BufferedReader reader = null;
@@ -150,6 +173,27 @@ public class FileManager {
             closeQuietly(reader);
         }
         return lines;
+    }
+
+    private void writeAllLines(String path, List<String> lines) throws RescueFileException {
+        BufferedWriter writer = null;
+        try {
+            File file = new File(path);
+            File folder = file.getParentFile();
+            if (folder != null && !folder.exists()) {
+                folder.mkdirs();
+            }
+            writer = new BufferedWriter(new FileWriter(file));
+            for (int i = 0; i < lines.size(); i++) {
+                writer.write(lines.get(i));
+                writer.newLine();
+            }
+        } catch (IOException e) {
+            Logger.error("Could not write " + path + ": " + e.getMessage());
+            throw new RescueFileException("Could not write file '" + path + "': " + e.getMessage(), e);
+        } finally {
+            closeQuietly(writer);
+        }
     }
 
     private void closeQuietly(java.io.Closeable item) {
