@@ -6,6 +6,8 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -154,6 +156,45 @@ public class FileManager {
         }
         writeAllLines(path, lines);
         Logger.info("Saved " + teams.size() + " teams to " + path);
+    }
+
+    public void generateReport(String path, IncidentManager incidentManager) throws RescueFileException {
+        List<RescueIncident> completed = incidentManager.getByStatus(IncidentStatus.COMPLETED);
+        List<RescueIncident> pending = new ArrayList<RescueIncident>();
+        pending.addAll(incidentManager.getByStatus(IncidentStatus.REPORTED));
+        pending.addAll(incidentManager.getByStatus(IncidentStatus.PENDING_ASSIGNMENT));
+        List<RescueIncident> active = new ArrayList<RescueIncident>();
+        active.addAll(incidentManager.getByStatus(IncidentStatus.ASSIGNED));
+        active.addAll(incidentManager.getByStatus(IncidentStatus.IN_PROGRESS));
+        List<RescueIncident> cancelled = incidentManager.getByStatus(IncidentStatus.CANCELLED);
+
+        DateTimeFormatter format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        List<String> lines = new ArrayList<String>();
+        lines.add("URBAN WILDLIFE RESCUE - INCIDENT REPORT");
+        lines.add("Generated: " + LocalDateTime.now().format(format));
+        lines.add("");
+        lines.add("Total incidents: " + incidentManager.size());
+        lines.add("Completed: " + completed.size() + "   Pending: " + pending.size()
+                + "   Active: " + active.size() + "   Cancelled: " + cancelled.size());
+        lines.add("");
+        addSection(lines, "COMPLETED INCIDENTS", completed);
+        addSection(lines, "PENDING INCIDENTS (waiting for a team)", pending);
+        addSection(lines, "ACTIVE INCIDENTS (assigned or in progress)", active);
+        addSection(lines, "CANCELLED INCIDENTS", cancelled);
+        writeAllLines(path, lines);
+        Logger.info("Report written to " + path);
+    }
+
+    private void addSection(List<String> lines, String title, List<RescueIncident> incidents) {
+        lines.add(title);
+        lines.add("------------------------------------------------------------");
+        if (incidents.isEmpty()) {
+            lines.add("(none)");
+        }
+        for (int i = 0; i < incidents.size(); i++) {
+            lines.add(incidents.get(i).toSummaryLine());
+        }
+        lines.add("");
     }
 
     private List<String> readAllLines(String path) throws RescueFileException {
