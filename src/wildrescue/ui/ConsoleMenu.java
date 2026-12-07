@@ -66,6 +66,8 @@ public class ConsoleMenu {
         System.out.println(" 3. View one incident");
         System.out.println(" 4. Register a rescue team");
         System.out.println(" 5. List rescue teams");
+        System.out.println(" 6. Search suitable teams for an incident");
+        System.out.println(" 7. Assign a team to an incident");
         System.out.println(" 0. Exit");
     }
 
@@ -85,6 +87,12 @@ public class ConsoleMenu {
                 break;
             case 5:
                 listTeams();
+                break;
+            case 6:
+                searchTeamsForIncident();
+                break;
+            case 7:
+                assignTeam();
                 break;
             case 0:
                 return false;
@@ -311,6 +319,61 @@ public class ConsoleMenu {
     private void printTeamList(List<RescueTeam> teams) {
         for (int i = 0; i < teams.size(); i++) {
             System.out.println(teams.get(i).toSummaryLine());
+        }
+    }
+
+    private void searchTeamsForIncident() {
+        RescueIncident incident = askIncident();
+        if (incident == null) {
+            return;
+        }
+        List<RescueTeam> all = teamManager.getAll();
+        List<RescueTeam> suitable = matcher.findSuitableTeams(incident, all);
+        System.out.println("Suitable teams for " + incident.getIncidentId() + " (best first):");
+        if (suitable.isEmpty()) {
+            System.out.println("  none");
+        } else {
+            printTeamList(suitable);
+        }
+        System.out.println("Teams that do NOT suit it:");
+        for (int i = 0; i < all.size(); i++) {
+            String reason = matcher.getRejectionReason(incident, all.get(i));
+            if (reason != null) {
+                System.out.println("  " + all.get(i).getTeamId() + ": " + reason);
+            }
+        }
+    }
+
+    private void assignTeam() {
+        RescueIncident incident = askIncident();
+        if (incident == null) {
+            return;
+        }
+        List<RescueTeam> suitable = matcher.findSuitableTeams(incident, teamManager.getAll());
+        if (suitable.isEmpty()) {
+            System.out.println("No suitable team is currently available for this incident.");
+        } else {
+            System.out.println("Suitable teams (best first):");
+            printTeamList(suitable);
+        }
+        String teamId = input.readNonEmpty("Team ID to assign: ");
+        RescueTeam team = teamManager.findById(teamId);
+        if (team == null) {
+            System.out.println("No team has the ID '" + teamId + "'.");
+            return;
+        }
+        try {
+            assignmentService.assign(incident, team);
+            System.out.println("Team " + team.getTeamId() + " assigned to " + incident.getIncidentId() + ".");
+            autoSave();
+        } catch (RescueException e) {
+            System.out.println("Cannot assign: " + e.getMessage());
+            Logger.error("Assignment failed: " + e.getMessage());
+            if (suitable.isEmpty()) {
+                assignmentService.holdAsPending(incident);
+                System.out.println("The incident stays Pending Assignment.");
+                autoSave();
+            }
         }
     }
 }
