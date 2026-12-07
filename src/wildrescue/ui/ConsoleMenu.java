@@ -5,6 +5,7 @@ import java.util.List;
 
 import wildrescue.exception.InvalidAnimalTypeException;
 import wildrescue.exception.InvalidReporterException;
+import wildrescue.exception.InvalidTeamException;
 import wildrescue.exception.MissingLocationException;
 import wildrescue.exception.RescueException;
 import wildrescue.exception.RescueFileException;
@@ -61,6 +62,8 @@ public class ConsoleMenu {
         System.out.println("  Urban Wildlife Rescue Coordination System");
         System.out.println("==============================================");
         System.out.println(" 1. Report a new incident");
+        System.out.println(" 4. Register a rescue team");
+        System.out.println(" 5. List rescue teams");
         System.out.println(" 0. Exit");
     }
 
@@ -68,6 +71,12 @@ public class ConsoleMenu {
         switch (choice) {
             case 1:
                 reportIncident();
+                break;
+            case 4:
+                registerTeam();
+                break;
+            case 5:
+                listTeams();
                 break;
             case 0:
                 return false;
@@ -214,6 +223,53 @@ public class ConsoleMenu {
             result.add(RescueSkill.values()[picked.get(i)]);
         }
         return result;
+    }
+
+    private List<AnimalCategory> askCategories(String title) {
+        List<Integer> picked = input.chooseIndexes(title, AnimalCategory.values());
+        List<AnimalCategory> result = new ArrayList<AnimalCategory>();
+        for (int i = 0; i < picked.size(); i++) {
+            result.add(AnimalCategory.values()[picked.get(i)]);
+        }
+        return result;
+    }
+
+    private void registerTeam() {
+        System.out.println("--- Register a rescue team ---");
+        String teamId = input.readNonEmpty("Team ID (for example T-06): ");
+        String memberText = input.readNonEmpty("Member names, separated by commas: ");
+        List<String> members = new ArrayList<String>();
+        String[] parts = memberText.split(",");
+        for (int i = 0; i < parts.length; i++) {
+            String name = parts[i].trim();
+            if (!name.isEmpty()) {
+                members.add(name.replace(';', ' '));
+            }
+        }
+        List<AnimalCategory> categories = askCategories("Animal categories the team handles:");
+        List<RescueSkill> skills = askSkills("Team skills:");
+        List<Equipment> equipment = askEquipment("Team equipment:");
+        int max = input.readInt("Maximum simultaneous incidents (1-10): ", 1, 10);
+        try {
+            RescueTeam team = new RescueTeam(teamId, members, categories, skills, equipment, max);
+            teamManager.addTeam(team);
+            System.out.println("Team " + team.getTeamId() + " registered.");
+            Logger.info("Team " + team.getTeamId() + " registered.");
+            autoSave();
+        } catch (InvalidTeamException e) {
+            System.out.println("Could not register the team: " + e.getMessage());
+            Logger.error("Team registration failed: " + e.getMessage());
+        }
+    }
+
+    private void listTeams() {
+        List<RescueTeam> teams = teamManager.getAll();
+        if (teams.isEmpty()) {
+            System.out.println("There are no teams yet.");
+            return;
+        }
+        System.out.println("--- Rescue teams ---");
+        printTeamList(teams);
     }
 
     private void printTeamList(List<RescueTeam> teams) {
