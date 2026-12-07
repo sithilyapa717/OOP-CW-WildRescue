@@ -14,6 +14,7 @@ import wildrescue.model.Animal;
 import wildrescue.model.AnimalCategory;
 import wildrescue.model.Condition;
 import wildrescue.model.Equipment;
+import wildrescue.model.IncidentStatus;
 import wildrescue.model.Location;
 import wildrescue.model.LocationType;
 import wildrescue.model.Reporter;
@@ -68,6 +69,7 @@ public class ConsoleMenu {
         System.out.println(" 5. List rescue teams");
         System.out.println(" 6. Search suitable teams for an incident");
         System.out.println(" 7. Assign a team to an incident");
+        System.out.println(" 8. Update an incident's status");
         System.out.println(" 0. Exit");
     }
 
@@ -93,6 +95,9 @@ public class ConsoleMenu {
                 break;
             case 7:
                 assignTeam();
+                break;
+            case 8:
+                updateStatus();
                 break;
             case 0:
                 return false;
@@ -374,6 +379,27 @@ public class ConsoleMenu {
                 System.out.println("The incident stays Pending Assignment.");
                 autoSave();
             }
+        }
+    }
+
+    private void updateStatus() {
+        RescueIncident incident = askIncident();
+        if (incident == null) {
+            return;
+        }
+        System.out.println("Current status: " + incident.getStatus().getDisplayName());
+        IncidentStatus newStatus = IncidentStatus.values()[input.chooseIndex("New status:", IncidentStatus.values())];
+        boolean sure = input.readYesNo("Change status to " + newStatus.getDisplayName() + "?");
+        if (!sure) {
+            System.out.println("No change made.");
+            return;
+        }
+        try {
+            assignmentService.updateStatus(incident, newStatus);
+            System.out.println("Status updated.");
+            autoSave();
+        } catch (RescueException e) {
+            System.out.println("Cannot update: " + e.getMessage());
         }
     }
 }
