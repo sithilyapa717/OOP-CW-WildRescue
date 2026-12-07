@@ -62,6 +62,8 @@ public class ConsoleMenu {
         System.out.println("  Urban Wildlife Rescue Coordination System");
         System.out.println("==============================================");
         System.out.println(" 1. Report a new incident");
+        System.out.println(" 2. List all incidents (most urgent first)");
+        System.out.println(" 3. View one incident");
         System.out.println(" 4. Register a rescue team");
         System.out.println(" 5. List rescue teams");
         System.out.println(" 0. Exit");
@@ -71,6 +73,12 @@ public class ConsoleMenu {
         switch (choice) {
             case 1:
                 reportIncident();
+                break;
+            case 2:
+                listIncidents();
+                break;
+            case 3:
+                viewIncident();
                 break;
             case 4:
                 registerTeam();
@@ -232,6 +240,34 @@ public class ConsoleMenu {
             result.add(AnimalCategory.values()[picked.get(i)]);
         }
         return result;
+    }
+
+    private void listIncidents() {
+        List<RescueIncident> sorted = incidentManager.getSortedByPriority();
+        if (sorted.isEmpty()) {
+            System.out.println("There are no incidents yet.");
+            return;
+        }
+        System.out.println("--- All incidents (Critical first) ---");
+        for (int i = 0; i < sorted.size(); i++) {
+            System.out.println(sorted.get(i).toSummaryLine());
+        }
+    }
+
+    private void viewIncident() {
+        RescueIncident incident = askIncident();
+        if (incident != null) {
+            System.out.println(incident.toDetailText());
+        }
+    }
+
+    private RescueIncident askIncident() {
+        String id = input.readNonEmpty("Incident ID (for example INC-001): ");
+        RescueIncident incident = incidentManager.findById(id);
+        if (incident == null) {
+            System.out.println("No incident has the ID '" + id + "'.");
+        }
+        return incident;
     }
 
     private void registerTeam() {
