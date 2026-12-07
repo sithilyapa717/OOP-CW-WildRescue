@@ -74,6 +74,8 @@ public class ConsoleMenu {
         System.out.println(" 9. Search teams for ALL waiting incidents (threads)");
         System.out.println("10. Recalculate ALL priorities (threads)");
         System.out.println("11. Simulate incoming reports (threads)");
+        System.out.println("12. Generate completed/pending report");
+        System.out.println("13. Save data now");
         System.out.println(" 0. Exit");
     }
 
@@ -112,10 +114,14 @@ public class ConsoleMenu {
             case 11:
                 simulateReports();
                 break;
-            case 0:
-                return false;
+            case 12:
+                makeReport();
+                break;
+            case 13:
+                autoSave();
+                break;
             default:
-                System.out.println("This option is not ready yet.");
+                return false;
         }
         return true;
     }
@@ -456,5 +462,14 @@ public class ConsoleMenu {
         int added = processor.simulateIncomingReports(count, incidentManager, calculator);
         System.out.println(added + " of " + count + " reports were added. Every one got its own unique ID.");
         autoSave();
+    }
+
+    private void makeReport() {
+        try {
+            fileManager.generateReport(REPORT_FILE, incidentManager);
+            System.out.println("Report written to " + REPORT_FILE);
+        } catch (RescueFileException e) {
+            System.out.println("Could not write the report: " + e.getMessage());
+        }
     }
 }
