@@ -1,15 +1,31 @@
 package wildrescue.ui;
 
+import java.util.ArrayList;
 import java.util.List;
 
+import wildrescue.exception.InvalidAnimalTypeException;
+import wildrescue.exception.InvalidReporterException;
+import wildrescue.exception.MissingLocationException;
+import wildrescue.exception.RescueException;
 import wildrescue.exception.RescueFileException;
 import wildrescue.fileio.FileManager;
+import wildrescue.model.Animal;
+import wildrescue.model.AnimalCategory;
+import wildrescue.model.Condition;
+import wildrescue.model.Equipment;
+import wildrescue.model.Location;
+import wildrescue.model.LocationType;
+import wildrescue.model.Reporter;
+import wildrescue.model.RescueIncident;
+import wildrescue.model.RescueSkill;
+import wildrescue.model.RescueTeam;
 import wildrescue.service.AssignmentService;
 import wildrescue.service.ConcurrentProcessor;
 import wildrescue.service.IncidentManager;
 import wildrescue.service.PriorityCalculator;
 import wildrescue.service.TeamManager;
 import wildrescue.service.TeamMatcher;
+import wildrescue.util.Logger;
 
 // Console menu
 public class ConsoleMenu {
@@ -36,21 +52,28 @@ public class ConsoleMenu {
             running = handleChoice(choice);
             System.out.println();
         }
-        System.out.println("Goodbye!");
+        autoSave();
+        System.out.println("Data saved. Goodbye!");
     }
 
     private void printMenu() {
         System.out.println("==============================================");
         System.out.println("  Urban Wildlife Rescue Coordination System");
         System.out.println("==============================================");
+        System.out.println(" 1. Report a new incident");
         System.out.println(" 0. Exit");
     }
 
     private boolean handleChoice(int choice) {
-        if (choice == 0) {
-            return false;
+        switch (choice) {
+            case 1:
+                reportIncident();
+                break;
+            case 0:
+                return false;
+            default:
+                System.out.println("This option is not ready yet.");
         }
-        System.out.println("This option is not ready yet.");
         return true;
     }
 
@@ -76,6 +99,126 @@ public class ConsoleMenu {
         List<String> warnings = fileManager.getWarnings();
         for (int i = 0; i < warnings.size(); i++) {
             System.out.println("  Warning: " + warnings.get(i));
+        }
+    }
+
+    private void autoSave() {
+        try {
+            fileManager.saveIncidents(INCIDENTS_FILE, incidentManager.getAll());
+            fileManager.saveTeams(TEAMS_FILE, teamManager.getAll());
+            System.out.println("(Data saved.)");
+        } catch (RescueFileException e) {
+            System.out.println("ERROR: could not save data: " + e.getMessage());
+        }
+    }
+
+    private void reportIncident() {
+        System.out.println("--- Report a new incident ---");
+        AnimalCategory category = askAnimalType();
+        boolean trait = askAnimalTrait(category);
+        Animal animal = Animal.create(category, trait);
+        int count = input.readInt("Number of animals: ", 1, 1000);
+        Condition condition = Condition.values()[input.chooseIndex("Animal condition:", Condition.values())];
+        LocationType locationType = LocationType.values()[input.chooseIndex("Type of place:", LocationType.values())];
+        Location location = askLocation(locationType);
+        boolean danger = input.readYesNo("Is there immediate danger (to the animal or people)?");
+        List<Equipment> equipment = askEquipment("Special requirements - equipment needed:");
+        List<RescueSkill> skills = askSkills("Special requirements - skills needed:");
+        Reporter reporter = askReporter();
+
+        try {
+            String id = incidentManager.generateNextId();
+            RescueIncident incident = new RescueIncident(id, animal, count, condition,
+                    location, danger, equipment, skills, reporter);
+            calculator.assessPriority(incident);
+            incidentManager.addIncident(incident);
+            System.out.println();
+            System.out.println("Incident " + id + " recorded. Priority: "
+                    + incident.getPriorityLevel().getDisplayName()
+                    + " (score " + incident.getPriorityScore() + ")");
+            Logger.info("New incident " + id + " reported.");
+
+            List<RescueTeam> suitable = matcher.findSuitableTeams(incident, teamManager.getAll());
+            if (suitable.isEmpty()) {
+                assignmentService.holdAsPending(incident);
+                System.out.println("No suitable team is available. The incident is now Pending Assignment.");
+            } else {
+                System.out.println("Suitable teams found: use option 7 to assign one.");
+                printTeamList(suitable);
+            }
+            autoSave();
+        } catch (RescueException e) {
+            System.out.println("Could not record the incident: " + e.getMessage());
+            Logger.error("Report failed: " + e.getMessage());
+        }
+    }
+
+    private AnimalCategory askAnimalType() {
+        while (true) {
+            String text = input.readLine("Animal type (bird / reptile / mammal): ");
+            try {
+                return Animal.parseCategory(text);
+            } catch (InvalidAnimalTypeException e) {
+                System.out.println("  " + e.getMessage());
+            }
+        }
+    }
+
+    private boolean askAnimalTrait(AnimalCategory category) {
+        switch (category) {
+            case BIRD:
+                return input.readYesNo("Can the bird fly?");
+            case REPTILE:
+                return input.readYesNo("Is the reptile venomous?");
+            default:
+                return input.readYesNo("Is the mammal large?");
+        }
+    }
+
+    private Location askLocation(LocationType type) {
+        while (true) {
+            String description = input.readLine("Approximate location (street, landmark, area): ");
+            try {
+                return new Location(description, type);
+            } catch (MissingLocationException e) {
+                System.out.println("  " + e.getMessage());
+            }
+        }
+    }
+
+    private Reporter askReporter() {
+        while (true) {
+            String name = input.readLine("Reporter name: ");
+            String phone = input.readLine("Reporter phone number: ");
+            try {
+                return new Reporter(name, phone);
+            } catch (InvalidReporterException e) {
+                System.out.println("  " + e.getMessage());
+            }
+        }
+    }
+
+    private List<Equipment> askEquipment(String title) {
+        List<Integer> picked = input.chooseIndexes(title, Equipment.values());
+        List<Equipment> result = new ArrayList<Equipment>();
+        for (int i = 0; i < picked.size(); i++) {
+            result.add(Equipment.values()[picked.get(i)]);
+        }
+        return result;
+    }
+
+    private List<RescueSkill> askSkills(String title) {
+        List<Integer> picked = input.chooseIndexes(title, RescueSkill.values());
+        List<RescueSkill> result = new ArrayList<RescueSkill>();
+        for (int i = 0; i < picked.size(); i++) {
+            result.add(RescueSkill.values()[picked.get(i)]);
+        }
+        return result;
+    }
+
+    private void printTeamList(List<RescueTeam> teams) {
+        for (int i = 0; i < teams.size(); i++) {
+            System.out.println(teams.get(i).toSummaryLine());
         }
     }
 }
