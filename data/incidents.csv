@@ -1,0 +1,7 @@
+incidentId,animalCategory,animalTrait,animalCount,condition,locationDescription,locationType,immediateDanger,requiredEquipment,requiredSkills,reporterName,reporterPhone,priorityScore,priorityLevel,status,assignedTeamId
+INC-001,BIRD,true,1,INJURED,Galle Road near Bambalapitiya station,ROAD,true,ANIMAL_CARRIER,FIRST_AID,Asha Karunaratne,0771234567,88,CRITICAL,REPORTED,
+INC-002,REPTILE,true,1,TRAPPED,Drain behind Green Park Cafe Nugegoda,DRAIN,true,SNAKE_HOOK;ANIMAL_CARRIER,VENOMOUS_HANDLING,Ravi Selvam,0712345678,85,CRITICAL,REPORTED,
+INC-003,MAMMAL,false,3,DISPLACED,Garden of 14 Temple Lane Kandy,GARDEN,false,ANIMAL_CARRIER,,Mala Herath,0754433221,30,MEDIUM,REPORTED,
+INC-004,BIRD,false,6,ABANDONED,Lakeside walking path Beira Lake,WATER,false,NET;ANIMAL_CARRIER,,Sunil Abeywickrama,0769988776,54,MEDIUM,PENDING_ASSIGNMENT,
+INC-005,MAMMAL,true,1,TRAPPED,Rooftop of Metro Mall,ROOFTOP,false,CLIMBING_GEAR;LADDER,CLIMBING,Nadeesha Ranasinghe,0701122334,51,MEDIUM,COMPLETED,T-05
+INC-006,BIRD,true,2,INJURED,Large tree in Viharamahadevi Park,TREE,false,CLIMBING_GEAR,CLIMBING,Imran Hussain,0778899001,55,HIGH,IN_PROGRESS,T-01
