@@ -27,6 +27,7 @@ import wildrescue.service.IncidentManager;
 import wildrescue.service.PriorityCalculator;
 import wildrescue.service.TeamManager;
 import wildrescue.service.TeamMatcher;
+import wildrescue.service.TeamSearchTask;
 import wildrescue.util.Logger;
 
 // Console menu
@@ -70,6 +71,9 @@ public class ConsoleMenu {
         System.out.println(" 6. Search suitable teams for an incident");
         System.out.println(" 7. Assign a team to an incident");
         System.out.println(" 8. Update an incident's status");
+        System.out.println(" 9. Search teams for ALL waiting incidents (threads)");
+        System.out.println("10. Recalculate ALL priorities (threads)");
+        System.out.println("11. Simulate incoming reports (threads)");
         System.out.println(" 0. Exit");
     }
 
@@ -98,6 +102,15 @@ public class ConsoleMenu {
                 break;
             case 8:
                 updateStatus();
+                break;
+            case 9:
+                searchForAllWaiting();
+                break;
+            case 10:
+                recalculateAll();
+                break;
+            case 11:
+                simulateReports();
                 break;
             case 0:
                 return false;
@@ -401,5 +414,47 @@ public class ConsoleMenu {
         } catch (RescueException e) {
             System.out.println("Cannot update: " + e.getMessage());
         }
+    }
+
+    private void searchForAllWaiting() {
+        List<RescueIncident> waiting = incidentManager.getWaitingForTeam();
+        if (waiting.isEmpty()) {
+            System.out.println("No incidents are waiting for a team.");
+            return;
+        }
+        System.out.println("Searching for " + waiting.size() + " incidents at the same time...");
+        List<TeamSearchTask> results = processor.searchTeams(waiting, teamManager.getAll(), matcher);
+        for (int i = 0; i < results.size(); i++) {
+            RescueIncident incident = results.get(i).getIncident();
+            List<RescueTeam> found = results.get(i).getResult();
+            if (found.isEmpty()) {
+                assignmentService.holdAsPending(incident);
+                System.out.println(incident.getIncidentId() + " (" + incident.getPriorityLevel().getDisplayName()
+                        + "): no suitable team - Pending Assignment");
+            } else {
+                System.out.println(incident.getIncidentId() + " (" + incident.getPriorityLevel().getDisplayName()
+                        + "): best team is " + found.get(0).getTeamId() + " (" + found.size() + " suitable)");
+            }
+        }
+        System.out.println("Use option 7 to assign the teams you choose.");
+        autoSave();
+    }
+
+    private void recalculateAll() {
+        List<RescueIncident> all = incidentManager.getAll();
+        System.out.println("Calculating " + all.size() + " priorities at the same time...");
+        List<String> errors = processor.calculatePriorities(all, calculator);
+        System.out.println("Done. " + (all.size() - errors.size()) + " succeeded, " + errors.size() + " failed.");
+        for (int i = 0; i < errors.size(); i++) {
+            System.out.println("  " + errors.get(i));
+        }
+        autoSave();
+    }
+
+    private void simulateReports() {
+        int count = input.readInt("How many simultaneous reports (1-50)? ", 1, 50);
+        int added = processor.simulateIncomingReports(count, incidentManager, calculator);
+        System.out.println(added + " of " + count + " reports were added. Every one got its own unique ID.");
+        autoSave();
     }
 }
